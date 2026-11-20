@@ -2,6 +2,7 @@
 
 package chisel3
 
+import chisel3.experimental.SourceInfo
 import chisel3.internal.firrtl.ir.SLit
 
 trait SIntFactory {
@@ -11,6 +12,12 @@ trait SIntFactory {
 
   /** Create a SInt type or port with fixed width. */
   def apply(width: Width): SInt = new SInt(width)
+
+  /** Create an SInt with the specified width whose hardware exists only when a layer is enabled.
+    *
+    * Equivalent to `Colored(SInt(width), color)`.
+    */
+  def apply(width: Width, color: layer.Layer)(implicit sourceInfo: SourceInfo): SInt = Colored(apply(width), color)
 
   /** Create an SInt literal with specified width. */
   protected[chisel3] def Lit(value: BigInt, width: Width): SInt = {

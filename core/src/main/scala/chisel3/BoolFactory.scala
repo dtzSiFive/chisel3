@@ -2,6 +2,7 @@
 
 package chisel3
 
+import chisel3.experimental.SourceInfo
 import chisel3.internal.firrtl.ir.ULit
 
 trait BoolFactory {
@@ -9,6 +10,12 @@ trait BoolFactory {
   /** Creates an empty Bool.
     */
   def apply(): Bool = new Bool()
+
+  /** Create a Bool whose hardware exists only when a layer is enabled.
+    *
+    * Equivalent to `Colored(Bool(), color)`.
+    */
+  def apply(color: layer.Layer)(implicit sourceInfo: SourceInfo): Bool = Colored(apply(), color)
 
   /** Creates Bool literal.
     */
