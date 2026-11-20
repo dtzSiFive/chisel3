@@ -317,6 +317,42 @@ object layer {
 
     }
 
+    /** Return the value of a layer block as hardware colored with the block's layer.
+      *
+      * The result is ordinary hardware that exists exactly when the layer is enabled.
+      * Unlike a layer-colored probe, it can be connected, registered and put in aggregates outside of the block.
+      * This handler is not implicit, see [[coloredBlock]].
+      */
+    def coloredWire[A <: Data]: Aux[A, A] = new BlockReturnHandler[A] {
+
+      override type R = A
+
+      override private[chisel3] def identity(result: A): R = result
+
+      override private[chisel3] def apply(
+        placeholder: Placeholder,
+        layerBlock:  LayerBlock,
+        result:      A
+      )(
+        implicit sourceInfo: SourceInfo
+      ): R = {
+        requireIsHardware(result)
+        if (DataMirror.hasProbeTypeModifier(result)) {
+          Builder.error("cannot return a probe from a layer block as colored hardware")
+        }
+
+        // The wire is declared above the layer block and driven from inside it.
+        val coloredWire = placeholder.append {
+          Wire(Colored(chiselTypeOf(result), layerBlock.layer))
+        }
+        Builder.forcedUserModule.withRegion(layerBlock.region) {
+          coloredWire := result
+        }
+        coloredWire
+      }
+
+    }
+
   }
 
   /** Create a new layer block.  This is hardware that will be enabled
@@ -408,6 +444,27 @@ object layer {
 
     val result = createLayers(layersToCreate)(thunk)
     return tc.apply(beforeLayerBlock, layerBlock, result)
+  }
+
+  /** Create a new layer block whose value is returned as hardware colored with the layer.
+    *
+    * This is `block` with the value returned as colored hardware instead of a layer-colored probe.
+    * The result can be used anywhere: it exists exactly when the layer is enabled and cannot affect other hardware.
+    *
+    * {{{
+    * val count = layer.coloredBlock(Debug) {
+    *   val c = RegInit(0.U(8.W))
+    *   c := c + 1.U
+    *   c
+    * }
+    * }}}
+    *
+    * @param layer the layer this block is associated with
+    * @param thunk the Chisel code that goes into the layer block, its value is the result
+    */
+  def coloredBlock[A <: Data](layer: Layer)(thunk: => A)(implicit sourceInfo: SourceInfo): A = {
+    val handler = BlockReturnHandler.coloredWire[A]
+    block(layer)(thunk)(handler, sourceInfo)
   }
 
   /** API that will cause any calls to `block` in the `thunk` to not create new
