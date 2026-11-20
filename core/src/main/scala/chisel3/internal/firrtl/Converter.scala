@@ -394,6 +394,19 @@ private[chisel3] object Converter {
     // extract underlying type for const
     case t: Data if (checkConst && t.isConst) =>
       fir.ConstType(extractType(t, clearDir, info, checkProbe, false, typeAliases))
+    case t =>
+      val tpe = extractUncoloredType(t, clearDir, info, checkProbe, checkConst, typeAliases)
+      t.specifiedLayerColor.map(color => fir.ColoredType(tpe, color.fullName)).getOrElse(tpe)
+  }
+
+  private def extractUncoloredType(
+    baseType:    Data,
+    clearDir:    Boolean,
+    info:        SourceInfo,
+    checkProbe:  Boolean,
+    checkConst:  Boolean,
+    typeAliases: Seq[String]
+  ): fir.Type = baseType match {
     case _: Clock      => fir.ClockType
     case _: AsyncReset => fir.AsyncResetType
     case _: ResetType  => fir.ResetType

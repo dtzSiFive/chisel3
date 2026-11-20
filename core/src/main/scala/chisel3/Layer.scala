@@ -179,6 +179,15 @@ object layer {
   object Layer {
     private[chisel3] final case object Root extends Layer(LayerConfig.Root)(null, UnlocatableSourceInfo)
     implicit val root: Layer = Root
+
+    /** Return the deeper of two layers on one path of the layer tree.
+      *
+      * Layers on different paths have no join and return None.
+      */
+    private[chisel3] def join(a: Layer, b: Layer): Option[Layer] =
+      if (a.canWriteTo(b)) Some(b)
+      else if (b.canWriteTo(a)) Some(a)
+      else None
   }
 
   /** Add a layer and all of its parents to the Builder.  This lets the Chisel

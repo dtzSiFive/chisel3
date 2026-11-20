@@ -380,6 +380,38 @@ abstract class Data extends HasId with NamedComponent with DataIntf {
   private[chisel3] def isConst: Boolean = _isConst
   private[chisel3] def isConst_=(isConst: Boolean) = _isConst = isConst
 
+  // The layer color written on this node of the type, or null if none.
+  // A color on an aggregate applies to every leaf under it.
+  private var _specifiedLayerColor:         layer.Layer = null
+  private[chisel3] def specifiedLayerColor: Option[layer.Layer] = Option(_specifiedLayerColor)
+  private[chisel3] def specifiedLayerColor_=(color: Option[layer.Layer]) = _specifiedLayerColor = color.getOrElse(null)
+
+  /** Declare the layer of the color specified on this node in the circuit being built.
+    *
+    * A type may be created outside of a Builder context, so its layer is declared when it is bound.
+    */
+  private[chisel3] def declareLayerColor(): Unit =
+    if (_specifiedLayerColor != null && Builder.inContext) layer.addLayer(_specifiedLayerColor)
+
+  /** The layer color of this Data: the join of the colors specified on it and on its enclosing aggregates.
+    *
+    * Enclosing aggregates are only known once the Data is bound or is the sample element of a Vec.
+    * For a member of an unbound Record this is the color specified on the member alone.
+    */
+  private[chisel3] def layerColor: Option[layer.Layer] = {
+    val parentColor = _binding match {
+      case Some(ChildBinding(parent))         => parent.layerColor
+      case Some(SampleElementBinding(parent)) => parent.layerColor
+      case Some(DynamicIndexBinding(vec))     => vec.layerColor
+      case _                                  => None
+    }
+    (parentColor, specifiedLayerColor) match {
+      case (None, c)          => c
+      case (c, None)          => c
+      case (Some(a), Some(b)) => layer.Layer.join(a, b).orElse(Some(b))
+    }
+  }
+
   // Both _direction and _resolvedUserDirection are saved versions of computed variables (for
   // efficiency, avoid expensive recomputation of frequent operations).
   // Both are only valid after binding is set.
@@ -471,13 +503,18 @@ abstract class Data extends HasId with NamedComponent with DataIntf {
   // Specializes the .toString method of a [[Data]] for conditions such as
   //  DataView, Probe modifiers, a DontCare, and whether it is bound or a pure chisel type
   private[chisel3] def stringAccessor(chiselType: String): String = {
+    // Add the layer color of the hardware (if it exists) to the returned String
+    val chiselTypeWithColor = specifiedLayerColor match {
+      case None        => chiselType
+      case Some(color) => s"Colored[${color.fullName}]<$chiselType>"
+    }
     // Add probe and layer color (if they exist) to the returned String
     val chiselTypeWithModifier =
       probeInfo match {
-        case None => chiselType
+        case None => chiselTypeWithColor
         case Some(ProbeInfo(writeable, layer)) =>
           val layerString = layer.map(x => s"[${x.fullName}]").getOrElse("")
-          (if (writeable) "RWProbe" else "Probe") + s"$layerString<$chiselType>"
+          (if (writeable) "RWProbe" else "Probe") + s"$layerString<$chiselTypeWithColor>"
       }
     // Trace views to give better error messages
     // Reifying involves checking against ViewParent which requires being in a Builder context
@@ -805,6 +842,8 @@ abstract class Data extends HasId with NamedComponent with DataIntf {
     clone.specifiedDirection = specifiedDirection
     probe.setProbeModifier(clone, probeInfo)
     clone.isConst = isConst
+    // A member of a colored aggregate stands alone once cloned, so it takes the aggregate's color with it.
+    clone.specifiedLayerColor = layerColor
     clone
   }
 
@@ -1169,7 +1208,7 @@ private[chisel3] sealed trait WireDefaultImpl {
   def apply[T <: Data](init: T)(implicit sourceInfo: SourceInfo): T = {
     val model = (init match {
       // If init is a literal without forced width OR any non-literal, let width be inferred
-      case init: Bits if !init.litIsForcedWidth.getOrElse(false) => init.cloneTypeWidth(Width())
+      case init: Bits if !init.litIsForcedWidth.getOrElse(false) => init.cloneTypeInferredWidth
       case _ => init.cloneTypeFull
     }).asInstanceOf[T]
     apply(model, init)

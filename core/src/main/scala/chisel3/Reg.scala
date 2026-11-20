@@ -78,7 +78,7 @@ object RegNext {
   /** Returns a register ''with an unset width'' connected to the signal `next` and with no reset value. */
   def apply[T <: Data](next: T)(implicit sourceInfo: SourceInfo): T = {
     val model = (next match {
-      case next: Bits => next.cloneTypeWidth(Width())
+      case next: Bits => next.cloneTypeInferredWidth
       case next => next.cloneTypeFull
     }).asInstanceOf[T]
     val reg = Reg(model)
@@ -92,7 +92,7 @@ object RegNext {
   /** Returns a register ''with an unset width'' connected to the signal `next` and with the reset value `init`. */
   def apply[T <: Data](next: T, init: T)(implicit sourceInfo: SourceInfo): T = {
     val model = (next match {
-      case next: Bits => next.cloneTypeWidth(Width())
+      case next: Bits => next.cloneTypeInferredWidth
       case next => next.cloneTypeFull
     }).asInstanceOf[T]
     val reg = RegInit(model, init) // TODO: this makes NO sense
@@ -187,7 +187,7 @@ object RegInit {
   def apply[T <: Data](init: T)(implicit sourceInfo: SourceInfo): T = {
     val model = (init match {
       // If init is a literal without forced width OR any non-literal, let width be inferred
-      case init: Bits if !init.litIsForcedWidth.getOrElse(false) => init.cloneTypeWidth(Width())
+      case init: Bits if !init.litIsForcedWidth.getOrElse(false) => init.cloneTypeInferredWidth
       case init => init.cloneTypeFull
     }).asInstanceOf[T]
     RegInit(model, init)

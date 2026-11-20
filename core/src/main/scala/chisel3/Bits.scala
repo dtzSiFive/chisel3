@@ -32,6 +32,13 @@ sealed abstract class Bits(private[chisel3] val _width: Width) extends BitsIntf 
 
   def cloneType: this.type = cloneTypeWidth(this._width)
 
+  /** The type of hardware declared from this value: the width is left to be inferred and the layer color is kept. */
+  private[chisel3] def cloneTypeInferredWidth: this.type = {
+    val clone: this.type = cloneTypeWidth(Width())
+    clone.specifiedLayerColor = layerColor
+    clone
+  }
+
   /** A non-ambiguous name of this `Bits` instance for use in generated Verilog names
     * Inserts the width directly after the typeName, e.g. UInt4, SInt1
     */

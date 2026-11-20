@@ -46,7 +46,10 @@ object CheckTypes {
       case (sink: ConstType, source: ConstType) => compare(sink.underlying, source.underlying)
       case (sink, source: ConstType)            => compare(sink, source.underlying)
       case (sink: ConstType, source)            => compare(sink.underlying, source)
-      case _                                    => false
+      // Layer color connection validity is checked later on in the Firrtl compiler.
+      case (sink: ColoredType, source) => compare(sink.underlying, source)
+      case (sink, source: ColoredType) => compare(sink, source.underlying)
+      case _                           => false
     }
 
   def validConnect(locTpe: Type, expTpe: Type): Boolean = {

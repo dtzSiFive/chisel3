@@ -684,6 +684,9 @@ final case class RWProbeType(underlying: Type, color: Option[String] = None) ext
 case class ConstType(underlying: Type) extends Type with UseSerializer
 
 @deprecated("All APIs in package firrtl are deprecated.", "Chisel 7.0.0")
+case class ColoredType(underlying: Type, color: String) extends Type with UseSerializer
+
+@deprecated("All APIs in package firrtl are deprecated.", "Chisel 7.0.0")
 case class UIntType(width: Width) extends GroundType with UseSerializer
 @deprecated("All APIs in package firrtl are deprecated.", "Chisel 7.0.0")
 case class SIntType(width: Width) extends GroundType with UseSerializer

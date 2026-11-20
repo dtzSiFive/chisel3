@@ -521,6 +521,20 @@ private[chisel3] object Serializer {
     case t: Data if (checkConst && t.isConst) =>
       b ++= "const "
       serializeType(t, clearDir, info, checkProbe, false, typeAliases)
+    case t =>
+      serializeUncoloredType(t, clearDir, info, checkProbe, checkConst, typeAliases)
+      // A layer color is a postfix on the type it colors.
+      t.specifiedLayerColor.foreach { color => b ++= " color "; b ++= color.fullName }
+  }
+
+  private def serializeUncoloredType(
+    baseType:    Data,
+    clearDir:    Boolean,
+    info:        SourceInfo,
+    checkProbe:  Boolean,
+    checkConst:  Boolean,
+    typeAliases: Seq[String]
+  )(implicit b: StringBuilder): Unit = baseType match {
     case _: Clock      => b ++= "Clock"
     case _: AsyncReset => b ++= "AsyncReset"
     case _: ResetType  => b ++= "Reset"

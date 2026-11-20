@@ -78,6 +78,46 @@ object DataMirror {
     color
   }
 
+  /** Return the layer color of the hardware a `Data` describes.
+    *
+    * This is the join of the colors specified on the `Data` and on its enclosing aggregates.
+    * Enclosing aggregates are known once the `Data` is bound; before that only the color specified on it is seen.
+    * An aggregate with colored members but no color of its own returns `None`, see [[collectColoredLeaves]].
+    * A probe's own layer is separate, see [[getLayerColor]].
+    *
+    * @param x the `Data` to examine
+    * @return a `Some[Layer]` if the hardware exists only when that layer is enabled, `None` otherwise
+    */
+  def getHardwareLayerColor(x: Data): Option[layer.Layer] = x.layerColor
+
+  /** Collect the leaves of a `Data` that are colored, each with its layer color.
+    *
+    * Works on Chisel types and on hardware.
+    *
+    * @param x the `Data` to examine
+    */
+  def collectColoredLeaves(x: Data): Seq[(Data, layer.Layer)] = {
+    def join(outer: Option[layer.Layer], inner: Option[layer.Layer]): Option[layer.Layer] = (outer, inner) match {
+      case (Some(a), Some(b)) => layer.Layer.join(a, b).orElse(Some(b))
+      case (a, None)          => a
+      case (None, b)          => b
+    }
+    def rec(d: Data, outer: Option[layer.Layer]): Seq[(Data, layer.Layer)] = {
+      val color = join(outer, d.specifiedLayerColor)
+      d match {
+        case a: Aggregate => a.getElements.flatMap(rec(_, color))
+        case leaf => color.map(leaf -> _).toSeq
+      }
+    }
+    // Start from the color of the enclosing aggregates.
+    val inherited = x.binding match {
+      case Some(ChildBinding(parent))         => parent.layerColor
+      case Some(SampleElementBinding(parent)) => parent.layerColor
+      case _                                  => None
+    }
+    rec(x, inherited)
+  }
+
   /** Get an early guess for the name of this [[Data]]
     *
     * '''Warning: it is not guaranteed that this name will end up in the output FIRRTL or Verilog.'''

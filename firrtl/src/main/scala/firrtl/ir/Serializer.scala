@@ -471,6 +471,9 @@ object Serializer {
       s(a.underlying)
       a.color.foreach { layer => b ++= s", $layer" }
       b += '>'
+    case ColoredType(underlying: Type, color: String) =>
+      s(underlying, lastEmittedConst)(b, indent)
+      b ++= " color "; b ++= color
     case ConstType(underlying: Type) => {
       // Avoid emitting multiple consecurive 'const', which can otherwise occur for const vectors of const elements
       if (!lastEmittedConst) {

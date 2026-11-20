@@ -244,6 +244,7 @@ sealed class Vec[T <: Data] private[chisel3] (gen: => T, val length: Int)
 
   override private[chisel3] def bind(target: Binding, parentDirection: SpecifiedDirection): Unit = {
     this.maybeAddToParentIds(target)
+    this.declareLayerColor()
     binding = target
 
     val resolvedDirection = SpecifiedDirection.fromParent(parentDirection, specifiedDirection)
@@ -894,6 +895,7 @@ abstract class Record extends Aggregate with Selectable {
 
   override private[chisel3] def bind(target: Binding, parentDirection: SpecifiedDirection): Unit = {
     this.maybeAddToParentIds(target)
+    this.declareLayerColor()
     binding = target
 
     val resolvedDirection = SpecifiedDirection.fromParent(parentDirection, specifiedDirection)
