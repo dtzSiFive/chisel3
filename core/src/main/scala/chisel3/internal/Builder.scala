@@ -552,6 +552,8 @@ private[chisel3] class DynamicContext(
   var currentDisable: Disable.Type = Disable.BeforeReset
   var enabledLayers:  mutable.LinkedHashSet[layer.Layer] = mutable.LinkedHashSet.empty
   var layerStack:     List[layer.Layer] = layer.Layer.root :: Nil
+  // Whether any hardware type in this elaboration has a layer color.
+  var usesLayerColors: Boolean = false
   val errors = new ErrorLog(warningFilters, sourceRoots, throwOnFirstError)
   val namingStack = new NamingStack
 
@@ -856,6 +858,11 @@ private[chisel3] object Builder extends LazyLogging {
 
   def layerMap: Map[layer.Layer, layer.Layer] = dynamicContext.layerMap
 
+  def usesLayerColors: Boolean = dynamicContextVar.value.exists(_.usesLayerColors)
+  def usesLayerColors_=(a: Boolean): Unit = {
+    dynamicContext.usesLayerColors = a
+  }
+
   def inDefinition: Boolean = {
     dynamicContextVar.value
       .map(_.inDefinition)
@@ -898,8 +905,45 @@ private[chisel3] object Builder extends LazyLogging {
   def pushOp[T <: Data](cmd: DefPrim[T]): T = {
     // Bind each element of the returned Data to being a Op
     cmd.id.bind(OpBinding(forcedUserModule, currentBlock))
+    if (usesLayerColors) {
+      inferLayerColor(cmd)
+    }
     pushCommand(cmd).id
   }
+
+  /** Give the result of an operation the join of its operands' layer colors.
+    *
+    * The result exists only in builds where every operand does.
+    * The color is used when the type of the result declares new hardware.
+    * FIRRTL compilers compute the color of the expression itself and check every connection.
+    */
+  private def inferLayerColor[T <: Data](cmd: DefPrim[T]): Unit = {
+    val colors = cmd.args.collect { case Node(operand: Data) => operand.layerColor }
+    cmd.id.specifiedLayerColor = joinLayerColors(cmd.id.specifiedLayerColor +: colors)(cmd.sourceInfo)
+  }
+
+  /** Give the result of an intrinsic the join of the layer colors of every leaf of its operands.
+    *
+    * The type of an intrinsic's result is emitted, so its color must be what a FIRRTL compiler computes.
+    */
+  def inferIntrinsicLayerColor(result: Data, operands: Seq[Data])(implicit sourceInfo: SourceInfo): Unit =
+    if (usesLayerColors) {
+      val colors = operands.flatMap(chisel3.reflect.DataMirror.collectColoredLeaves(_).map(c => Option(c._2)))
+      result.specifiedLayerColor = joinLayerColors(result.specifiedLayerColor +: colors)
+    }
+
+  private def joinLayerColors(colors: Seq[Option[layer.Layer]])(implicit sourceInfo: SourceInfo): Option[layer.Layer] =
+    colors.foldLeft(Option.empty[layer.Layer]) {
+      case (acc, None) => acc
+      case (None, c)   => c
+      case (Some(a), Some(b)) =>
+        layer.Layer.join(a, b).orElse {
+          Builder.error(
+            s"Cannot combine values colored '${a.fullName}' and '${b.fullName}', neither layer is nested in the other."
+          )
+          Some(a)
+        }
+    }
 
   /** Recursively suggests names to supported "container" classes
     * Arbitrary nestings of supported classes are allowed so long as the

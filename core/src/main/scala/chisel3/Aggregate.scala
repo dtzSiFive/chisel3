@@ -417,6 +417,13 @@ sealed class Vec[T <: Data] private[chisel3] (gen: => T, val length: Int)
     // muxes / demuxes. However, this does make access consistent with the top-level bindings.
     // Perhaps there's a cleaner way of accomplishing this...
     port.bind(DynamicIndexBinding(this), reconstructedResolvedDirection)
+    // The element read depends on the index, so it exists only where the index does.
+    if (Builder.usesLayerColors) {
+      port.specifiedLayerColor = (port.specifiedLayerColor, p.layerColor) match {
+        case (Some(a), Some(b)) => layer.Layer.join(a, b).orElse(Some(a))
+        case (a, b)             => a.orElse(b)
+      }
+    }
 
     val i = Vec.truncateIndex(p, length)(UnlocatableSourceInfo)
     port.setRef(Node(this), i)

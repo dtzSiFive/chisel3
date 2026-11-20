@@ -56,6 +56,7 @@ object Colored {
     // Record the layer in the builder if we are in a builder context.
     if (Builder.inContext) {
       layer.addLayer(joined)
+      Builder.usesLayerColors = true
     }
     ret.specifiedLayerColor = Some(joined)
     ret

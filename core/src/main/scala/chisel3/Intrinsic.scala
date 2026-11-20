@@ -54,6 +54,7 @@ object IntrinsicExpr {
     val int = if (!t.mustClone(prevId)) t else t.cloneTypeFull
 
     int.bind(OpBinding(Builder.forcedUserModule, Builder.currentBlock))
+    Builder.inferIntrinsicLayerColor(int, data)
     require(params.map(_._1).distinct.size == params.size, "parameter names must be unique")
     pushCommand(DefIntrinsicExpr(sourceInfo, intrinsic, int, data.map(_.ref), params))
     int

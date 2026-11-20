@@ -391,7 +391,10 @@ abstract class Data extends HasId with NamedComponent with DataIntf {
     * A type may be created outside of a Builder context, so its layer is declared when it is bound.
     */
   private[chisel3] def declareLayerColor(): Unit =
-    if (_specifiedLayerColor != null && Builder.inContext) layer.addLayer(_specifiedLayerColor)
+    if (_specifiedLayerColor != null && Builder.inContext) {
+      layer.addLayer(_specifiedLayerColor)
+      Builder.usesLayerColors = true
+    }
 
   /** The layer color of this Data: the join of the colors specified on it and on its enclosing aggregates.
     *
